@@ -130,6 +130,7 @@ $env.JIRA_ATTACHMENTS_DIR = "G:/Support/JIRA Attachments/"
 $env.TOPIARY_CONFIG_FILE = ($env.XDG_CONFIG_HOME | path join topiary languages.ncl)
 $env.TOPIARY_LANGUAGE_DIR = ($env.XDG_CONFIG_HOME | path join topiary languages)
 $env.JAVA_HOME = "C:/Program Files/Java/jdk-24"
+$env.REX_CONFIG = $"($env.USERPROFILE)\\.config\\rex\\init.lua"
 
 $env._ZO_RESOLVE_SYMLINKS = 1
 
