@@ -132,6 +132,7 @@ $env.config.hooks = {
 
 # Add zoxide completions if installed
 source .zoxide.nu
+source completions\git-completions.nu
 
 # Custom Modules
 use modules/log
