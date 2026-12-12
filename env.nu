@@ -131,7 +131,7 @@ $env.TOPIARY_CONFIG_FILE = ($env.XDG_CONFIG_HOME | path join topiary languages.n
 $env.TOPIARY_LANGUAGE_DIR = ($env.XDG_CONFIG_HOME | path join topiary languages)
 $env.JAVA_HOME = "C:/Program Files/Java/jdk-24"
 $env.REX_CONFIG = $"($env.USERPROFILE)\\.config\\rex\\init.lua"
-
+$env.WAKU_QML_MODULES = (which waku | first | get path | path dirname | path join modules)
 $env._ZO_RESOLVE_SYMLINKS = 1
 
 mkdir $"($nu.cache-dir)"
