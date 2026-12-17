@@ -1,21 +1,4 @@
-# env.nu
-#
-# Installed by:
-# version = "0.103.0"
-#
-# Previously, environment variables were typically configured in `env.nu`.
-# In general, most configuration can and should be performed in `config.nu`
-# or one of the autoload directories.
-#
-# This file is generated for backwards compatibility for now.
-# It is loaded before config.nu and login.nu
-#
-# See https://www.nushell.sh/book/configuration.html
-#
-# Also see `help config env` for more options.
-#
-# You can remove these comments if you want or leave
-# them for future reference.
+use modules/platform
 
 $env.PROMPT_COMMAND = {||
   let dir = match (do -i { $env.PWD | path relative-to $nu.home-path }) {
@@ -64,14 +47,12 @@ $env.ENV_CONVERSIONS = {
   }
 }
 
-# $env.NUPM_HOME = ($env.LOCALAPPDATA | path join "nupm")
-
 # Directories to search for scripts when calling source or use
 # The default for this is $nu.default-config-dir/scripts
-$env.NU_LIB_DIRS = [
+const NU_LIB_DIRS = [
   ($nu.default-config-dir | path join 'scripts') # add <nushell-config-dir>/scripts
   ($nu.data-dir | path join 'completions') # default home for nushell completions
-  # ($env.NUPM_HOME | path join "modules")
+  ($nu.home-dir | path join "modules")
 ]
 
 # Directories to search for plugin binaries when calling register
@@ -87,10 +68,9 @@ $env.NU_PLUGIN_DIRS = [
 # which is built into the nushell stdlib:
 use std "path add"
 
-path add ($env.PATH | path join '~/.local/bin')
+path add ($nu.home-dir | path join .local bin)
 
-if (sys host | get hostname | $in == "commsys-PC58") {
-  # path add ($env.PATH | path join 'D:\CommSys\Tools\DbManager\.bin')
+if ($platform.computer_name == "commsys-PC58") {
   path add ($env.PATH | path join 'C:\Utilities\DbManager\1.10.0\')
   path add ($env.PATH | path join 'C:\Utilities\SysinternalsSuite\')
   path add ($env.PATH | path join 'C:\Utilities\StrawberryPerl\perl\bin')
@@ -99,41 +79,24 @@ if (sys host | get hostname | $in == "commsys-PC58") {
   path add ($env.PATH | path join D:/personal/3rdPartyLibs/Qt/6.12.0/msvc2022_64/bin/)
 }
 
-if (sys host | $in.name == "Windows") {
+if ($platform.is_windows) {
   $env.HOME = ([$env.HOMEDRIVE $env.HOMEPATH]) | path join
   path add ($env.PATH | path join $'($env."ProgramFiles(x86)")\Microsoft Visual Studio\Installer\')
-  path add ($env.PATH | path join 'D:/WinGet/uv')
+  $env.JAVA_HOME = ($env.ProgramFiles | path join Java jdk-24)
 }
-
-# TODO: All of these if I am on windows need to get added via dos command to my path instead of being set on if I am in terminal
-$env.BAT_CONFIG_PATH = '~/.config/bat/'
-$env.YAZI_CONFIG_HOME = '~/.config/yazi/'
-$env.TELEVISION_CONFIG = $"($env.USERPROFILE)\\.config\\television\\"
-$env.WAKU_CONFIG_HOME = $"($env.USERPROFILE)\\.config\\waku\\"
-
-if ('D:\personal\github\waku-ports\' | path exists) {
-  $env.WAKU_CONFIG_HOME = 'D:\personal\github\waku-ports\octalia\'
-}
-
-$env.GOPATH = 'C:\Users\bwilliams\go\'
-$env.PNPM_HOME = 'C:\Users\bwilliams\AppData\Local\pnpm\'
-$env.BAT_PAGER = 'less -RF'
-$env.YAZI_FILE_ONE = 'C:\Program Files\Git\usr\bin\file.exe'
 
 $env.EDITOR = 'nvim'
-$env.WEZTERM_LOG = "debug wezterm"
-$env.SQL_EDITOR = "nvim"
-
-$env.DOTNET_UPGRADEASSISTANT_TELEMETRY_OPTOUT = 1
-$env.JIRA_CASE_DIR = "D:/CommSys/Projects/JIRA/Logs/"
-$env.JIRA_ATTACHMENTS_DIR = "G:/Support/JIRA Attachments/"
-$env.TOPIARY_CONFIG_FILE = ($env.XDG_CONFIG_HOME | path join topiary languages.ncl)
-$env.TOPIARY_LANGUAGE_DIR = ($env.XDG_CONFIG_HOME | path join topiary languages)
-$env.JAVA_HOME = "C:/Program Files/Java/jdk-24"
-$env.REX_CONFIG = $"($env.USERPROFILE)\\.config\\rex\\init.lua"
-$env.WAKU_QML_MODULES = (which waku | first | get path | path dirname | path join modules)
-
 $env._ZO_RESOLVE_SYMLINKS = 1
+
+$env.TELEVISION_CONFIG = ($nu.home-dir | path join .config television)
+$env.TOPIARY_CONFIG_FILE = ($nu.home-dir | path join config topiary languages.ncl)
+$env.TOPIARY_LANGUAGE_DIR = ($nu.home-dir | path join config topiary languages)
+$env.REX_CONFIG = ($nu.home-dir | path join .config rex init.lua)
+
+
+if (which waku | is-not-empty) {
+  $env.WAKU_QML_MODULES = (which waku | first | get path | path dirname | path join modules)
+}
 
 mkdir $"($nu.cache-dir)"
 
