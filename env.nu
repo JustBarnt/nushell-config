@@ -66,11 +66,6 @@ path add ($nu.home-dir | path join .local bin)
 if ($platform.is_windows) {
   $env.HOME = ([$env.HOMEDRIVE $env.HOMEPATH]) | path join
   path add ($env."ProgramFiles(x86)" | path join "Microsoft Visual Studio" "Installer")
-
-  if (sys host | get hostname == "COMMSYS-PC58") {
-    $env.JAVA_HOME = ($env.ProgramFiles | path join Java jdk-24)
-    log "MOVE `$JAVA_HOME` into local.nu"
-  }
 }
 
 $env.EDITOR = 'nvim'
