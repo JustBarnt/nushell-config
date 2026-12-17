@@ -1,3 +1,7 @@
+use ../log
+use ../windows
+use ../platform
+
 const default = {
   Root: ""
   Targets: {}
@@ -9,11 +13,11 @@ def test-path [path: string] {
 }
 
 def cfg-path [] {
-  $'($nu.default-config-dir)\phpmanager\'
+  ($nu.default-config-dir | path join phpmanager)
 }
 
 def cfg-file [] {
-  $'($nu.default-config-dir)\phpmanager\phpmanager.nuon'
+  ($nu.default-config-dir | path join phpmanger phpmanager.nuon)
 }
 
 def try-open-cfg []: nothing -> record<ok: bool, data: record> {
@@ -21,7 +25,7 @@ def try-open-cfg []: nothing -> record<ok: bool, data: record> {
     let file = open $'(cfg-file)'
     {ok: true data: $file}
   } catch {
-    $default | to nuon --indent 2 | save -f $'(cfg-path)\phpmanager.nuon'
+    $default | to nuon --indent 2 | save -f (cfg-path | path join phpmanger.nuon)
     {ok: false data: $default}
   }
 }
@@ -64,7 +68,7 @@ export def init [
 
     try {
       let out = $res.data | upsert $.Root ($root | path split | path join)
-      $out | to nuon --indent 2 | save -f $'(cfg-path)\phpmanager.nuon'
+      $out | to nuon --indent 2 | save -f (cfg-path | path join phpmanger.nuon)
     } catch {|err|
       log -e $err ""
     }
@@ -90,7 +94,7 @@ export def add [
 
     try {
       let out = $res.data | upsert $cell_path ($path | path split | path join)
-      $out | to nuon --indent 2 | save -f $'(cfg-path)\phpmanager.nuon'
+      $out | to nuon --indent 2 | save -f (cfg-path | path join phpmanger.nuon)
     } catch {|err|
       log -e $err ""
     }
@@ -146,7 +150,7 @@ export def --env set [
       windows add-to-path $root
 
       let out = $res.data | upsert $.Current $version
-      $out | to nuon --indent 2 | save -f $'(cfg-path)\phpmanager.nuon'
+      $out | to nuon --indent 2 | save -f (cfg-path | path join phpmanager.nuon)
     } catch {|err|
       log -e $err ""
     }
