@@ -12,7 +12,6 @@ alias vim = nvim
 
 source completions/git-completions.nu
 
-$env.config.auto_cd_implicit = true
 $env.config.show_banner = false
 $env.config.filesize.unit = "binary"
 $env.config.table = {
