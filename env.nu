@@ -70,14 +70,7 @@ use std "path add"
 
 path add ($nu.home-dir | path join .local bin)
 
-if ($platform.computer_name == "commsys-PC58") {
-  path add ($env.PATH | path join 'C:\Utilities\DbManager\1.10.0\')
-  path add ($env.PATH | path join 'C:\Utilities\SysinternalsSuite\')
-  path add ($env.PATH | path join 'C:\Utilities\StrawberryPerl\perl\bin')
-  path add ($env.PATH | path join 'C:\Program Files (x86)\Caphyon\Advanced Installer 23.5.1\bin\x86')
-  path add ($env.PATH | path join 'C:/Program Files/Microsoft Visual Studio/2022/Professional/VC/Tools/Llvm/bin')
-  path add ($env.PATH | path join D:/personal/3rdPartyLibs/Qt/6.12.0/msvc2022_64/bin/)
-}
+source local.nu
 
 if ($platform.is_windows) {
   $env.HOME = ([$env.HOMEDRIVE $env.HOMEPATH]) | path join
