@@ -1,3 +1,4 @@
+local.nu
 *.env
 *.sqlite3*
 history.txt
