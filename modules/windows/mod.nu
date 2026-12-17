@@ -1,3 +1,5 @@
+use ../platform
+
 export def add-to-path [dir: path] {
   if ($platform.is_windows) {
     let dir = ($dir | path expand --no-symlink | str trim --right --char '\')

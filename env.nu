@@ -55,12 +55,6 @@ const NU_LIB_DIRS = [
   ($nu.data-dir | path join 'completions') # default home for nushell completions
 ]
 
-# Directories to search for plugin binaries when calling register
-# The default for this is $nu.default-config-dir/plugins
-$env.NU_PLUGIN_DIRS = [
-  ($nu.default-config-dir | path join 'plugins') # add <nushell-config-dir>/plugins
-]
-
 # To add entries to PATH (on Windows you might use Path), you can use the following pattern:
 # $env.PATH = ($env.PATH | split row (char esep) | prepend '/some/path')
 # An alternate way to add entries to $env.PATH is to use the custom command `path add`
@@ -69,21 +63,14 @@ use std "path add"
 
 path add ($nu.home-dir | path join .local bin)
 
-# Loads a local.nu file if one is found for machine specific variables and setup
-const local_dir = $nu.default-config-dir
-const local = if ($local_dir | path join local.nu | path exists) {
-  $local_dir | path join local.nu
-} else {
-  $local_dir | path join local.default.nu
-}
-
-source $local
-
-
 if ($platform.is_windows) {
   $env.HOME = ([$env.HOMEDRIVE $env.HOMEPATH]) | path join
   path add ($env."ProgramFiles(x86)" | path join "Microsoft Visual Studio" "Installer")
-  $env.JAVA_HOME = ($env.ProgramFiles | path join Java jdk-24)
+
+  if (sys host | get hostname == "COMMSYS-PC58") {
+    $env.JAVA_HOME = ($env.ProgramFiles | path join Java jdk-24)
+    log "MOVE `$JAVA_HOME` into local.nu"
+  }
 }
 
 $env.EDITOR = 'nvim'
@@ -95,9 +82,18 @@ $env.TOPIARY_CONFIG_FILE = ($nu.home-dir | path join .config topiary languages.n
 $env.TOPIARY_LANGUAGE_DIR = ($nu.home-dir | path join .config topiary languages)
 $env.REX_CONFIG = ($nu.home-dir | path join .config rex init.lua)
 
-
 if (which waku | is-not-empty) {
   $env.WAKU_QML_MODULES = (which waku | first | get path | path dirname | path join modules)
 }
 
-mkdir $"($nu.cache-dir)"
+mkdir $nu.cache-dir
+
+# Loads a local.nu file if one is found for machine specific variables and setup
+const local_dir = $nu.default-config-dir
+const local = if ($local_dir | path join local.nu | path exists) {
+  $local_dir | path join local.nu
+} else {
+  $local_dir | path join local.default.nu
+}
+
+source $local
