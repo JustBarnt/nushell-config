@@ -150,5 +150,5 @@ def "date julian" [] {
 }
 
 if (which oh-my-posh | is-not-empty) {
-  oh-my-posh init nu --strict --config $nu.home-dir | path join .config oh-my-posh.toml
+  oh-my-posh init nu --strict --config ($nu.home-dir | path join .config oh-my-posh.toml)
 }

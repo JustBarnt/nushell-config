@@ -70,7 +70,15 @@ use std "path add"
 
 path add ($nu.home-dir | path join .local bin)
 
-source local.nu
+const local_dir = $nu.default-config-dir
+const local = if ($local_dir | path join local.nu | path exists) {
+  $local_dir | path join local.nu
+} else {
+  $local_dir | path join local.default.nu
+}
+
+  source $local
+
 
 if ($platform.is_windows) {
   $env.HOME = ([$env.HOMEDRIVE $env.HOMEPATH]) | path join
