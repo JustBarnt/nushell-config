@@ -59,7 +59,6 @@ const NU_LIB_DIRS = [
 # The default for this is $nu.default-config-dir/plugins
 $env.NU_PLUGIN_DIRS = [
   ($nu.default-config-dir | path join 'plugins') # add <nushell-config-dir>/plugins
-  # ($env.NUPM_HOME | path join "bin" "plugins")
 ]
 
 # To add entries to PATH (on Windows you might use Path), you can use the following pattern:
@@ -70,6 +69,7 @@ use std "path add"
 
 path add ($nu.home-dir | path join .local bin)
 
+# Loads a local.nu file if one is found for machine specific variables and setup
 const local_dir = $nu.default-config-dir
 const local = if ($local_dir | path join local.nu | path exists) {
   $local_dir | path join local.nu
@@ -77,7 +77,7 @@ const local = if ($local_dir | path join local.nu | path exists) {
   $local_dir | path join local.default.nu
 }
 
-  source $local
+source $local
 
 
 if ($platform.is_windows) {
@@ -89,9 +89,10 @@ if ($platform.is_windows) {
 $env.EDITOR = 'nvim'
 $env._ZO_RESOLVE_SYMLINKS = 1
 
+$env.GOPATH = ($nu.home-dir | path join go)
 $env.TELEVISION_CONFIG = ($nu.home-dir | path join .config television)
-$env.TOPIARY_CONFIG_FILE = ($nu.home-dir | path join config topiary languages.ncl)
-$env.TOPIARY_LANGUAGE_DIR = ($nu.home-dir | path join config topiary languages)
+$env.TOPIARY_CONFIG_FILE = ($nu.home-dir | path join .config topiary languages.ncl)
+$env.TOPIARY_LANGUAGE_DIR = ($nu.home-dir | path join .config topiary languages)
 $env.REX_CONFIG = ($nu.home-dir | path join .config rex init.lua)
 
 
