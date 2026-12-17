@@ -19,7 +19,7 @@ export const is_mac     = $nu.os-info.name == "macos"
 export const is_linux   = $nu.os-info.name == "linux"
 ```
 
-**Machine-specific values.** Values that belong to one machine (drive letters, hostnames, the JIRA paths) go in a git-ignored `local.nu`, loaded the same way as the stub files in Step 1. Whether it is git-ignored depends on whether the nushell folder is a repo; check that first.
+**Machine-specific values.** Values that belong to one machine (drive letters, hostnames, the JIRA paths) go in a git-ignored `local.nu`. How it loads is open: `source` fails to parse when the file is missing, so either use an autoload folder (`$nu.user-autoload-dirs`) or create an empty file on every machine. Check which works for you, and whether the nushell folder is a repo, before Step 2.
 
 Open question: does `env.nu` run before `use modules/...` can resolve? `env.nu` is parsed first, so `modules/platform` must be reachable through `NU_LIB_DIRS`, or `env.nu` repeats the three `const` lines. Test this before Step 1.
 
@@ -30,46 +30,49 @@ These stop the shell from starting, or error on every start, on a machine that i
 | # | Where | Problem | Change |
 | --- | --- | --- | --- |
 | 1 | config.nu:135 | `source completions\git-completions.nu` uses a backslash, a parse error on macOS and Linux | Use `/` |
-| 2 | config.nu:145 | `use modules/windows` loads on every OS; the module calls Windows tools (`wmic`, `sigcheck`, vswhere) | Choose the file in a `const`, with an empty stub module for non-Windows |
-| 3 | config.nu:143 | `use modules/msvs` is Windows only: `registry query`, `$env.Path`, `ProgramFiles(x86)` | Same `const` + stub pattern as row 2 |
-| 4 | config.nu:134 | `source .zoxide.nu` fails to parse when the generated file is missing | Generate it into `$nu.data-dir/vendor/autoload` so each machine creates its own, and delete the `source` line |
-| 5 | config.nu:1 | `$env.TERM` errors when `TERM` is unset (Windows terminals other than Ghostty) | `$env.TERM? == "xterm-ghostty"` |
-| 6 | config.nu:302 | `oh-my-posh` reads `$env.USERPROFILE` with backslashes; errors if it is not installed | `$nu.home-path \| path join .config oh-my-posh.toml`, guarded by `which oh-my-posh` |
-| 7 | env.nu:130-131 | `$env.XDG_CONFIG_HOME` is unset by default on Windows and macOS | `$env.XDG_CONFIG_HOME? \| default ($nu.home-path \| path join .config)` |
-| 8 | env.nu:134 | `which waku \| first` errors when waku is not installed | Guard with `which waku \| is-not-empty` |
+| 2 | config.nu:134 | `source .zoxide.nu` fails to parse when the generated file is missing | Generate it into `$nu.data-dir/vendor/autoload` so each machine creates its own, and delete the `source` line |
+| 3 | config.nu:1 | `$env.TERM` errors when `TERM` is unset (Windows terminals other than Ghostty) | `$env.TERM? == "xterm-ghostty"` |
+| 4 | config.nu:302 | `oh-my-posh` reads `$env.USERPROFILE` with backslashes; errors if it is not installed | `$nu.home-dir \| path join .config oh-my-posh.toml`, guarded by `which oh-my-posh` |
+| 5 | env.nu:130-131 | `$env.XDG_CONFIG_HOME` is unset by default on Windows and macOS | `$nu.home-dir \| path join .config` |
+| 6 | env.nu:134 | `which waku \| first` \| get path errors when waku is not installed | Wrap the assignment in an if, with the condition `which waku \| is-not-empty` |
 
-The stub pattern for rows 2 and 3, to model on:
+`use modules/windows` and `use modules/msvs` are not on this list. Tested on the Mac: both load with no output, because their Windows calls (`wmic`, `registry query`, `sigcheck`) only run when a command is called. Keep the `use` lines and guard inside the commands instead:
 
 ```nu
-const windows_module = if $is_windows { "modules/windows" } else { "modules/stub" }
-use $windows_module
+# in the module file, once
+const is_windows = $nu.os-info.name == "windows"
+
+export def "open in visual-studio" [file: path] {
+  if not $is_windows { error make {msg: "Windows only"} }
+  # ...
+}
 ```
 
-The stub is a `mod.nu` that exports nothing. Tested on nu 0.117: `use $const_path` works, and the module is named after its folder, so the real module’s commands stay under their own name and the stub adds none. On macOS a call to `windows win ...` then fails as an unknown command, which is the expected result.
+A top-level `if` around the module does not work: a module file may hold only definitions, so nu 0.117 rejects it with `Expected keyword`. A guard inside a command body does work (tested). If a module ever fails to load on another OS, a `const` that picks the file (`const m = if $is_windows { "modules/windows" } else { "modules/stub" }`, then `use $m`) is the fallback; `use $const_path` works on nu 0.117.
 
 Not in the modules list but affected: `ghostty.nu` is loaded only when `TERM` is `xterm-ghostty`, so it needs no guard once row 5 is fixed.
 
 ## Step 2: env.nu variables and paths
 
-The shell now starts everywhere. This step removes the Windows-only and machine-only values from the shared part of `env.nu`. Build every path from `$nu.home-path`, never from `$env.USERPROFILE`, `~` inside a string, or a literal `C:\Users\bwilliams`.
+The shell now starts everywhere. This step removes the Windows-only and machine-only values from the shared part of `env.nu`. Build every path from `$nu.home-dir`, never from `$env.USERPROFILE`, `~` inside a string, or a literal `C:\Users\bwilliams`.
 
 | Line | Variable or call | Problem | Change |
 | --- | --- | --- | --- |
-| 90 | `path add ($env.PATH \| path join '~/.local/bin')` | Tested: `$env.PATH \| path join 'X'` returns `<first PATH entry>\X`, and `~` is not expanded, so this adds a wrong directory | `path add ($nu.home-path \| path join .local bin)` |
+| 90 | `path add ($env.PATH \| path join '~/.local/bin')` | Tested: `$env.PATH \| path join 'X'` returns `<first PATH entry>\X`, and `~` is not expanded, so this adds a wrong directory | `path add ($nu.home-dir \| path join .local bin)` |
 | 92-100 | hostname `commsys-PC58` block | Correct as a machine check, but all paths inside are Windows | Move to `local.nu`; keep as is on the work PC |
 | 93-99, 104-105 | `path add ($env.PATH \| path join <absolute path>)` | Works only because an absolute second argument replaces the first | Pass the path to `path add` directly |
 | 102-106 | `if (sys host \| $in.name == "Windows")` | Works, but `sys host` is a runtime query | `if $is_windows`; move `D:/WinGet/uv` to `local.nu` |
-| 109-110 | `BAT_CONFIG_PATH`, `YAZI_CONFIG_HOME` | A literal `~` inside a string is passed on unexpanded | `$nu.home-path \| path join .config bat` and `... yazi` |
-| 111-112, 133 | `TELEVISION_CONFIG`, `WAKU_CONFIG_HOME`, `REX_CONFIG` | `$env.USERPROFILE` exists only on Windows; backslashes | `$nu.home-path \| path join .config ...` |
+| 109-110 | `BAT_CONFIG_PATH`, `YAZI_CONFIG_HOME` | A literal `~` inside a string is passed on unexpanded | `$nu.home-dir \| path join .config bat` and `... yazi` |
+| 111-112, 133 | `TELEVISION_CONFIG`, `WAKU_CONFIG_HOME`, `REX_CONFIG` | `$env.USERPROFILE` exists only on Windows; backslashes | `$nu.home-dir \| path join .config ...` |
 | 114-115 | `D:\personal\github\waku-ports\` check | Drive letter | Move to `local.nu` |
 | 118 | `GOPATH` | Hardcoded user directory; the default is `~/go` | Delete |
 | 119 | `PNPM_HOME` | Hardcoded; the real location differs by OS | `if $is_windows` `%LOCALAPPDATA%\pnpm`, `if $is_mac` `~/Library/pnpm`, Linux `~/.local/share/pnpm` |
 | 121 | `YAZI_FILE_ONE` | Git for Windows’ `file.exe` | Windows only; elsewhere `file` is already on PATH |
 | 124 | `WEZTERM_LOG` | Debug setting, not an environment need | Keep or remove; no OS issue |
 | 128-129 | `JIRA_CASE_DIR`, `JIRA_ATTACHMENTS_DIR` | D: and G: drives | Move to `local.nu` |
-| 130-131 | `TOPIARY_*` | Depends on `XDG_CONFIG_HOME` | Fixed in Step 1 row 7 |
+| 130-131 | `TOPIARY_*` | Depends on `XDG_CONFIG_HOME` | Fixed in Step 1 row 5 |
 | 132 | `JAVA_HOME` | `C:/Program Files/Java/jdk-24` | Move to `local.nu` |
-| 134 | `WAKU_QML_MODULES` | Errors when waku is missing | Fixed in Step 1 row 8 |
+| 134 | `WAKU_QML_MODULES` | Errors when waku is missing | Fixed in Step 1 row 6 |
 
 Two things to keep as they are: `ENV_CONVERSIONS` (lines 56-65) already lists both `PATH` and `Path`, and `char esep` is OS-aware. The prompt (lines 20-54) uses `char path_sep`, which is also correct.
 
@@ -93,18 +96,18 @@ The `def` limitation in row 1 is a real constraint: `def` is parse-time too, so 
 
 ## Step 4: modules
 
-Each module is either portable, Windows-only, or work-only. Windows-only and work-only modules get the stub pattern from Step 1 instead of editing their insides. Not reviewed: `completions/git-completions.nu`, `themes/`, `menus/`; grep them for backslashes and drive letters.
+Each module is either portable, Windows-only, or work-only. Windows-only and work-only modules stay loaded everywhere; each command in them guards itself (Step 1). Not reviewed: `completions/git-completions.nu`, `themes/`, `menus/`; grep them for backslashes and drive letters.
 
 | Module | Verdict | Findings (file:line) | Action |
 | --- | --- | --- | --- |
 | log, utils, expand, process | Portable | No OS-specific calls or paths | None |
 | jira | Portable | Reads `JIRA_BASE_URL`, `JIRA_USER`, `JIRA_TOKEN` with `?` defaults (jira/mod.nu:39-41), so nothing breaks when unset | None; keep the token out of any synced file |
-| windows | Windows only | `ProgramFiles(x86)` and vswhere (windows/mod.nu:5), `devenv.exe` (11), `sigcheck` (19), `procdump` (32), `wmic` (36) | Stub on other OSes; replace `wmic` with `sys disks`, which is cross-platform and avoids a tool recent Windows 11 builds no longer ship (verify on the work PC) |
-| msvs | Windows only | `$env.Path` (msvs/mod.nu:5), vswhere (9), `registry query` (31, 33), backslash replacement for clangd paths (189-194) | Stub on other OSes |
-| phpv (+ phpv/utils, phpv/log) | Windows only | `registry query` and `reg add` (utils/mod.nu:36-49), registry PATH merge and `$env.path` (utils/mod.nu:74-78, a copy of `refreshenv`), backslash paths `(cfg-path)\phpmanager.nuon` (mod.nu:38, 60, 108), `C:\PHPVersions` example (mod.nu:48) | Stub on other OSes; remove the duplicate `refreshenv` by moving one copy into a shared Windows module |
-| clips | Work only | `D:\commsys\clips` paths (clips/mod.nu:3, 7, 13, 19), backslash joins (37, 43, 45, 47), `cake.bat` (50) | Stub on other machines; make the root a `local.nu` value instead of a `const` |
-| db | Work only | `dbmanager` (db/mod.nu:7, 20), `pwsh -c New-ClipsPatch.ps1` (33) | Stub on other machines; `pwsh` is installable elsewhere, but `dbmanager` is not |
-| docs | Work only | `C:\Program Files\Microsoft Office\Office16\WINWORD.EXE` (docs/mod.nu:28) | Stub, or open the file with the OS default: `start` on Windows, `open` on macOS, `xdg-open` on Linux |
+| windows | Windows only | `ProgramFiles(x86)` and vswhere (windows/mod.nu:5), `devenv.exe` (11), `sigcheck` (19), `procdump` (32), `wmic` (36) | Guard each command; replace `wmic` with `sys disks`, which is cross-platform and avoids a tool recent Windows 11 builds no longer ship (verify on the work PC) |
+| msvs | Windows only | `$env.Path` (msvs/mod.nu:5), vswhere (9), `registry query` (31, 33), backslash replacement for clangd paths (189-194) | Guard `find_msvs` and the other commands |
+| phpv (+ phpv/utils, phpv/log) | Windows only | `registry query` and `reg add` (utils/mod.nu:36-49), registry PATH merge and `$env.path` (utils/mod.nu:74-78, a copy of `refreshenv`), backslash paths `(cfg-path)\phpmanager.nuon` (mod.nu:38, 60, 108), `C:\PHPVersions` example (mod.nu:48) | Guard each command; remove the duplicate `refreshenv` by moving one copy into a shared Windows module |
+| clips | Work only | `D:\commsys\clips` paths (clips/mod.nu:3, 7, 13, 19), backslash joins (37, 43, 45, 47), `cake.bat` (50) | Guard `start`; make the root a `local.nu` value instead of a `const` |
+| db | Work only | `dbmanager` (db/mod.nu:7, 20), `pwsh -c New-ClipsPatch.ps1` (33) | Guard `update` and `patch`; `pwsh` is installable elsewhere, but `dbmanager` is not |
+| docs | Work only | `C:\Program Files\Microsoft Office\Office16\WINWORD.EXE` (docs/mod.nu:28) | Guard `edit`, or open the file with the OS default: `start` on Windows, `open` on macOS, `xdg-open` on Linux |
 
 `ghostty.nu` is portable; line 53 reads `$env.XDG_DATA_DIRS`, which Ghostty sets, so check that line only if you ever load the file outside Ghostty.
 
