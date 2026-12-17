@@ -17,7 +17,7 @@ def cfg-path [] {
 }
 
 def cfg-file [] {
-  ($nu.default-config-dir | path join phpmanger phpmanager.nuon)
+  ($nu.default-config-dir | path join phpmanager phpmanager.nuon)
 }
 
 def try-open-cfg []: nothing -> record<ok: bool, data: record> {
@@ -25,7 +25,7 @@ def try-open-cfg []: nothing -> record<ok: bool, data: record> {
     let file = open $'(cfg-file)'
     {ok: true data: $file}
   } catch {
-    $default | to nuon --indent 2 | save -f (cfg-path | path join phpmanger.nuon)
+    $default | to nuon --indent 2 | save -f (cfg-path | path join phpmanager.nuon)
     {ok: false data: $default}
   }
 }
@@ -61,14 +61,14 @@ export def init [
 ] {
   if ($platform.is_windows) {
     if not (test-path (cfg-path)) {
-      mkdir $'(cfg-path)'
+      mkdir (cfg-path)
     }
 
     let res = try-open-cfg
 
     try {
       let out = $res.data | upsert $.Root ($root | path split | path join)
-      $out | to nuon --indent 2 | save -f (cfg-path | path join phpmanger.nuon)
+      $out | to nuon --indent 2 | save -f (cfg-path | path join phpmanager.nuon)
     } catch {|err|
       log -e $err ""
     }
@@ -94,7 +94,7 @@ export def add [
 
     try {
       let out = $res.data | upsert $cell_path ($path | path split | path join)
-      $out | to nuon --indent 2 | save -f (cfg-path | path join phpmanger.nuon)
+      $out | to nuon --indent 2 | save -f (cfg-path | path join phpmanager.nuon)
     } catch {|err|
       log -e $err ""
     }
@@ -155,7 +155,7 @@ export def --env set [
       log -e $err ""
     }
 
-    refreshenv
+    windows refreshenv
   } else {
     error make { msg: "Windows only" }
   }
