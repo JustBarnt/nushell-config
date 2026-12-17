@@ -63,6 +63,10 @@ use std "path add"
 
 path add ($nu.home-dir | path join .local bin)
 
+if ($platform.is_mac) {
+  path add /opt/homebrew/sbin
+}
+
 if ($platform.is_windows) {
   $env.HOME = ([$env.HOMEDRIVE $env.HOMEPATH]) | path join
   path add ($env."ProgramFiles(x86)" | path join "Microsoft Visual Studio" "Installer")
