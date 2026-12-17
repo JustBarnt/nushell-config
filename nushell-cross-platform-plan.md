@@ -129,3 +129,41 @@ I can review your push, but only you can run these on each OS.
 - [ ] Search both files for `bwilliams`, `C:\`, `D:\`, `G:\`, `USERPROFILE`, `LOCALAPPDATA` and confirm every hit is in `local.nu`, a Windows-only module, or a comment.
 
 What I did not check: any of this on macOS or Linux, and whether `env.nu` can `use` a module before `config.nu` runs (open question under Goal and approach).
+
+## Review of Step 1 changes (2026-12-16, second pass)
+
+Reviewed `git diff 26d03fc..HEAD` on `main` (HEAD `2892d13`, same as `origin/main`). Findings only, most important first. "Tested" means run on nu 0.117 on Windows (`DESKTOP-WILLIAMS`) with the real config in a sandboxed data dir; the config starts with no errors there. Nothing was run on macOS or Linux. `local.nu` is git-ignored and not present on this machine, so I could not check it.
+
+### Fixed since the first pass
+
+- `modules/platform/mod.nu`: `is_windows`, `is_mac` and `is_linux` now have their own names. Tested: `$platform.is_windows` is `true` on Windows, so the Windows block at env.nu:83-87 runs (`HOME` and `JAVA_HOME` are set).
+- env.nu:93-94: `TOPIARY_*` now use `.config` (tested: `C:\Users\bwilliams\.config\topiary\languages.ncl`).
+- env.nu:80 `source $local` is no longer indented. `computer_name` was removed from the platform module; nothing referenced it.
+
+### Bugs still open
+
+1. **config.nu:124, 128**: `def edit-vars` and `def --env refreshenv` are still inside `if ($platform.is_windows) { ... }`. A `def` inside a block is scoped to that block. Tested again: after startup, `scope commands` lists `count tags` and `date julian` but not `edit-vars` or `refreshenv`. Define them at top level and put the OS guard inside the bodies, as the plan says.
+2. **env.nu:55**: `$nu.home-dir | path join "modules"` is `~/modules`, not the modules folder in the config. Use `$nu.default-config-dir`. Nothing depends on it yet because config.nu:3-12 still has `use modules/...`.
+3. **env.nu:4**: `$nu.home-path` does not exist in 0.117 (`$nu.home-dir`). `do -i` hides the error, so the prompt shows the full path instead of `~`.
+
+### Removed without a replacement in the repo
+
+Compared with `26d03fc`. If these moved into `local.nu`, ignore this; I could not see it.
+
+4. **config.nu**: the Ghostty block and `ghostty.nu` (deleted), `use themes/everforest.nu` and `$env.config.color_config`, and the commands `y`, `usevim`, `logs copy`, `glog`, `ternary closure`, `ternary boolean`, `svn-stat`, `empty trash`. All are recoverable from `26d03fc`.
+5. **env.nu**: `BAT_CONFIG_PATH`, `YAZI_CONFIG_HOME`, `YAZI_FILE_ONE`, `WAKU_CONFIG_HOME`, `PNPM_HOME`, `BAT_PAGER`, `WEZTERM_LOG`, `SQL_EDITOR`, `DOTNET_UPGRADEASSISTANT_TELEMETRY_OPTOUT`, `JIRA_CASE_DIR`, `JIRA_ATTACHMENTS_DIR`, and the `commsys-PC58` PATH block. On Windows, the `bat` and `yazi` ones are what point those tools at `~/.config`; the plan said to rebuild them from `$nu.home-dir`, not delete them. (`GOPATH` was re-added at env.nu:92; `~/go` is also the Go default, so it is redundant but harmless.)
+
+### Still open from the plan
+
+6. **env.nu:85**: `path add ($env.PATH | path join $'...')` still has the `path join` wrapper. It works only because the path is absolute (Step 2 row 93-99).
+7. **config.nu:21**: the stray `($nu.data-dir | path join 'completions')` is still there (Step 5), with the comment fragments at 22-26.
+8. **config.nu:138-150**: `count tags` (`return` inside the loop, `wc -l`) and `date julian` (`clip`) are unchanged (Step 3).
+9. **`.zoxide.nu`** is still in the repo and nothing sources it. Delete it.
+10. **env.nu:60**: `NU_PLUGIN_DIRS` is still `$env.` and restates the default, so it can go (optional).
+11. **env.nu:106**: leftover `# source ()` comment (style only).
+
+### Checked and correct
+
+- config.nu:19 `source completions/git-completions.nu` (slash fixed).
+- config.nu:116-121 zoxide generation, config.nu:152-154 `oh-my-posh` guard, env.nu:98-100 `waku` guard, env.nu:71 `~/.local/bin`.
+- env.nu:72-80 `local.nu` / `local.default.nu` pattern with its comment, and `.gitignore` has `local.nu`.
