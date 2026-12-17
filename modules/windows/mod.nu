@@ -1,4 +1,4 @@
-export def "add to path" [dir: path] {
+export def add-to-path [dir: path] {
   if ($platform.is_windows) {
     let dir = ($dir | path expand --no-symlink | str trim --right --char '\')
     let norm = {|p| $p | str trim --right --char '\' | str lowercase }
@@ -23,7 +23,7 @@ export def "add to path" [dir: path] {
   }
 }
 
-export def "junction set" [root: path target: path] {
+export def junction-set [root: path target: path] {
   if ($platform.is_windows) {
     let alias = ($root | path expand --no-symlink)
     let target = ($target | path expand --no-symlink)

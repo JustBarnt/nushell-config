@@ -3,9 +3,6 @@ use modules/platform
 use modules/log
 use modules/utils [ from-rgb to-rgb ]
 use windows
-use clips
-use db
-use docs
 use expand
 use phpv
 

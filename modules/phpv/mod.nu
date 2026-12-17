@@ -1,4 +1,30 @@
-use utils/ *
+const default = {
+  Root: ""
+  Targets: {}
+  Current: ""
+}
+
+def test-path [path: string] {
+  if ($path | path exists) { true } else { false }
+}
+
+def cfg-path [] {
+  $'($nu.default-config-dir)\phpmanager\'
+}
+
+def cfg-file [] {
+  $'($nu.default-config-dir)\phpmanager\phpmanager.nuon'
+}
+
+def try-open-cfg []: nothing -> record<ok: bool, data: record> {
+  try {
+    let file = open $'(cfg-file)'
+    {ok: true data: $file}
+  } catch {
+    $default | to nuon --indent 2 | save -f $'(cfg-path)\phpmanager.nuon'
+    {ok: false data: $default}
+  }
+}
 
 # PHP Nushell Module for managing multiple versions PHP
 # 
@@ -30,7 +56,7 @@ export def init [
   root: string # A directory where you want your PHP version to be sourced from
 ] {
   if ($platform.is_windows) {
-    if not (test-path cfg-path) {
+    if not (test-path (cfg-path)) {
       mkdir $'(cfg-path)'
     }
 
@@ -115,9 +141,9 @@ export def --env set [
       let target = $res.data | get Targets | get $version
 
       # Create a junction of the folder back into our Root
-      junction set $root $target
+      windows junction-set $root $target
       # Add our $root to the users PATH if it wasn't already there
-      add to path $root
+      windows add-to-path $root
 
       let out = $res.data | upsert $.Current $version
       $out | to nuon --indent 2 | save -f $'(cfg-path)\phpmanager.nuon'
