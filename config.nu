@@ -2,28 +2,18 @@
 use modules/platform
 use modules/log
 use modules/utils [ from-rgb to-rgb ]
-use modules/clips
-use modules/db
-use modules/docs
-use modules/msvs
-use modules/expand
-use modules/windows
-use modules/phpv
-use modules/jira *
+use windows
+use clips
+use db
+use docs
+use expand
+use phpv
 
 # Alias VIM
 alias core-vim = vim
 alias vim = nvim
-alias nv = neovide
 
 source completions/git-completions.nu
-
-($nu.data-dir | path join 'completions') # default home for nushell completions
-# # You can replace (override) or append to this list by shadowing the constant
-# const NU_LIB_DIRS = $NU_LIB_DIRS ++ [($nu.default-config-dir | path join 'modules')]
-
-# # An environment variable version of this also exists. It is searched after the constant.
-# $env.NU_LIB_DIRS ++= [ ($nu.data-dir | path join "nu_scripts") ]
 
 $env.config.auto_cd_implicit = true
 $env.config.show_banner = false
@@ -120,39 +110,11 @@ if (which zoxide | is-not-empty) {
   zoxide init nushell | save -f ($dir | path join zoxide.nu)
 }
 
-def edit-vars [] {
-  if ($platform.is_windows) {
-    rundll32.exe sysdm.cpl,EditEnvironmentVariables
-  } else {
-    error make { msg: "Windows only" }
-  }
-}
-
-def --env refreshenv [] {
-  if ($platform.is_windows) {
-    let user_path = registry query --hkcu environment | where name == Path | get value | split row ';' | where {|x| $x != '' }
-    let sys_path = registry query --hklm 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' | where name == Path | get value | split row ';' | where {|x| $x != '' }
-
-    let out = $user_path ++ $sys_path ++ $env.path | uniq --ignore-case
-    $env.path = $out
-  } else {
-    error make { msg: "Windows only" }
-  }
-}
-
 # TODO: Move to module, also default path here so it can be called from anywhere
 def "count tags" [patterns: list<string>] {
-  for pat in $patterns {
-    let count = rg -o $pat | wc -l
-
-    return {pattern: $pat found: $count}
+  $patterns | each {|pat|
+    { pattern: $pat found: (rg -o $pat | lines | length) }
   }
-}
-
-def "date julian" [] {
-  let julian = date now | format date "%y%j"
-  $julian | clip
-  $julian
 }
 
 if (which oh-my-posh | is-not-empty) {

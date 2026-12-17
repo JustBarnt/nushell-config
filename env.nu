@@ -1,7 +1,7 @@
 use modules/platform
 
 $env.PROMPT_COMMAND = {||
-  let dir = match (do -i { $env.PWD | path relative-to $nu.home-path }) {
+  let dir = match (do -i { $env.PWD | path relative-to $nu.home-dir }) {
     null => $env.PWD
     '' => '~'
     $relative_pwd => ([~ $relative_pwd] | path join)
@@ -51,8 +51,8 @@ $env.ENV_CONVERSIONS = {
 # The default for this is $nu.default-config-dir/scripts
 const NU_LIB_DIRS = [
   ($nu.default-config-dir | path join 'scripts') # add <nushell-config-dir>/scripts
+  ($nu.default-config-dir | path join "modules")
   ($nu.data-dir | path join 'completions') # default home for nushell completions
-  ($nu.home-dir | path join "modules")
 ]
 
 # Directories to search for plugin binaries when calling register
@@ -82,7 +82,7 @@ source $local
 
 if ($platform.is_windows) {
   $env.HOME = ([$env.HOMEDRIVE $env.HOMEPATH]) | path join
-  path add ($env.PATH | path join $'($env."ProgramFiles(x86)")\Microsoft Visual Studio\Installer\')
+  path add ($env."ProgramFiles(x86)" | path join "Microsoft Visual Studio" "Installer")
   $env.JAVA_HOME = ($env.ProgramFiles | path join Java jdk-24)
 }
 
@@ -101,6 +101,3 @@ if (which waku | is-not-empty) {
 }
 
 mkdir $"($nu.cache-dir)"
-
-# To load from a custom file you can use:
-# source ()

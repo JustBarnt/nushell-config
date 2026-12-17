@@ -1,42 +1,71 @@
-export module win {
+export def "add to path" [dir: path] {
+  if ($platform.is_windows) {
+    let dir = ($dir | path expand --no-symlink | str trim --right --char '\')
+    let norm = {|p| $p | str trim --right --char '\' | str lowercase }
 
-    # open in visual studio
-    export def "open in visual-studio" [file: path] {
-        let vswhere = $'($env."ProgramFiles(x86)")\Microsoft Visual Studio\Installer\vswhere.exe'
-        if not ($vswhere | path exists) { error make {msg: $"($vswhere) not found" } }
+    let current = try {
+      registry query --hkcu --no-expand Environment Path | get value
+    } catch { '' }
+    let parts = ($current | split row ';' | where $it != '')
 
-        # https://github.com/microsoft/vswhere/wiki/Find-VC
-        let latest = ^$vswhere -latest | parse "{property}: {value}"
-        let installation_path = $latest | transpose --header-row | get installationPath.0
-        let vs = $'($installation_path)\Common7\IDE\devenv.exe'
-        if not ($vs | path exists) { error make {msg: $"($vs) not found" } }
+    if ($parts | any {|p| (do $norm $p) == (do $norm $dir) }) { return }
 
-        run-external $vs /Edit ($file | path expand)
+    let new = ($parts | append $dir | str join ';')
+    let r = (^reg add 'HKCU\Environment' /v Path /t REG_EXPAND_SZ /d $new /f | complete)
+    if $r.exit_code != 0 { error make {msg: $"reg add failed: ($r.stderr)"} }
+
+    # write dummy var to broadcast changes
+    ^setx __nu_broadcast 1 | ignore
+    # delete dummy var
+    ^reg delete 'HKCU\Environment' /v __nu_broadcast /f | ignore
+  } else { 
+    error make { msg: "Windows only" }
+  }
+}
+
+export def "junction set" [root: path target: path] {
+  if ($platform.is_windows) {
+    let alias = ($root | path expand --no-symlink)
+    let target = ($target | path expand --no-symlink)
+
+    if ($target | path type) != 'dir' {
+      error make {msg: $"($target) is not a real directory"}
     }
 
-    # file version and signature viewer from file
-    export def "read version" [file: path] {
-        ^sigcheck -nobanner $file | lines | skip 1 | parse --regex '\s*(?<name>.+?):(?<value>.+)'
+    match ($root | path type) {
+      null => { }
+      "symlink" => {
+        let r = (^cmd /c rmdir $root | complete)
+        if $r.exit_code != 0 { error make {msg: $"rmdir failed: ($r.stderr)"} }
+      }
+      $t => { error make {msg: $"($root) exists and is a ($t), not a junction"} }
     }
 
-    # application for CPU spikes, unhandled exception and hung window monitoring cli tool
-    #
-    # https://learn.microsoft.com/en-us/sysinternals/downloads/procdump#using-procdump
-    #
-    # Examples:
-    #   Install ProcDump as the (AeDebug) postmortem debugger:
-    #   procdump -ma -i c:\dumps
-    #
-    #   Uninstall ProcDump as the (AeDebug) postmortem debugger:
-    #   procdump -u
-    export extern "procdump" [ ...args: any ]
+    let r = (^cmd /c mklink /J $root $target | complete)
+    if $r.exit_code != 0 { error make {msg: $"mklink failed: ($r.stdout)($r.stderr)"} }
+  } else { 
+    error make { msg: "Windows only" }
+  }
+}
 
-    # list logical disks somehing akin to unix's df command
-    export def "disk free" [] {
-        (wmic logicaldisk get deviceid,size,freespace,volumename,description | str trim
-            | detect columns
-            | insert Use% { ($in.freespace|into int) / ($in.size|into int) * 100 }
-        )
-    }
 
+export def edit-vars [] {
+  if ($platform.is_windows) {
+    rundll32.exe sysdm.cpl,EditEnvironmentVariables
+  } else {
+    error make { msg: "Windows only" }
+  }
+}
+
+
+export def --env refreshenv [] {
+  if ($platform.is_windows) {
+    let user_path = registry query --hkcu environment | where name == Path | get value | split row ';' | where {|x| $x != '' }
+    let sys_path = registry query --hklm 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' | where name == Path | get value | split row ';' | where {|x| $x != '' }
+
+    let out = $user_path ++ $sys_path ++ $env.path | uniq --ignore-case
+    $env.path = $out
+  } else {
+    error make { msg: "Windows only" }
+  }
 }
