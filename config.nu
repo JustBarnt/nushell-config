@@ -10,6 +10,33 @@ use phpv
 alias core-vim = vim
 alias vim = nvim
 
+# Alias LEAF (dipxsy leaf can't edit text, so offer $EDITOR after quitting the reader)
+alias core-leaf = leaf
+
+# Reads one file in leaf, then offers to edit it and reopens with the changes.
+# Written with recursion and no try block: loop + try left nvim frozen in Rex.
+def lr-session [target: path] {
+  core-leaf $target
+  let choice = (["Edit" "Done"] | input list "After reading:")
+  if $choice == "Edit" {
+    ^$env.EDITOR $target
+    lr-session $target
+  }
+}
+
+# Anything that isn't a single existing file (subcommands, flags, urls, no args)
+# passes straight through to leaf.
+def --wrapped lr [...args: string] {
+  let target = if ($args | length) == 1 { $args | first | path expand } else { null }
+  if $target == null or not ($target | path exists) or ($target | path type) != "file" {
+    core-leaf ...$args
+  } else {
+    lr-session $target
+  }
+}
+
+alias leaf = lr
+
 source completions/git-completions.nu
 
 $env.config.show_banner = false
